@@ -1,0 +1,36 @@
+{
+  "name": "capit",
+  "version": "1.0.0",
+  "description": "Set time and token budgets in prompts for Antigravity, Claude Code, Codex, and OpenCode. Track each session in a floating Windows meter.",
+  "type": "module",
+  "bin": {
+    "capit": "./bin/capit.mjs"
+  },
+  "scripts": {
+    "daemon": "node ./bin/capit.mjs daemon",
+    "mcp": "node ./src/mcp/server.mjs",
+    "install-harnesses": "node ./bin/capit.mjs install",
+    "uninstall-harnesses": "node ./bin/capit.mjs uninstall",
+    "build-widget": "dotnet build ./widget/CapItWidget.csproj -c Release",
+    "start": "node ./bin/capit.mjs start",
+    "status": "node ./bin/capit.mjs status",
+    "test-widget": "node --test test/widget.windows.mjs",
+    "test": "node --test test/capit.test.mjs test/regressions.test.mjs test/enforcement.test.mjs"
+  },
+  "keywords": [
+    "ai-agents",
+    "token-tracking",
+    "token-budget",
+    "time-limit",
+    "mcp",
+    "claude-code",
+    "codex",
+    "opencode",
+    "antigravity",
+    "windows"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
