@@ -72,7 +72,11 @@ CapIt looks for a budget for the current task. It skips quoted examples, code sp
 
 CapIt tracks usage silently until any budget reaches **95%** by default. It then asks the agent to summarize its work once. If usage jumps straight to **100%**, the agent may get no advance warning.
 
-**You control prompt and manual budgets.** The assistant can add a restriction or tighten an existing one through MCP. It cannot raise a limit, restart the clock, or clear a user-owned budget through those tools. Use an explicit `/capit` command to replace your budget or `/capit stop` to clear it. If you interrupt a Claude Code or Codex turn after its budget ran out, your next prompt clears that spent budget. Manual budgets stay until you replace or clear them. This is a cooperative control. A program with local shell access can still act as your OS user.
+**You control prompt and manual budgets.** The assistant can add a restriction or tighten an existing one through MCP. It cannot raise a limit, restart the clock, or clear a user-owned budget through those tools. Use an explicit `/capit` command to replace your budget or `/capit stop` to clear it.
+
+**A budget lasts for one turn.** When the agent’s turn ends, CapIt clears the budget, including a manual one set with `capit cap`. Set it again for the next task. Antigravity keeps it while a background task is still running, and a `run` budget lasts until its process exits. An interrupted Claude Code or Codex turn may not report that it ended, so the budget can remain. If it had run out, your next prompt clears it, unless it was a manual budget.
+
+This is a cooperative control. A program with local shell access can still act as your OS user.
 
 | Coding tool | What happens at the limit |
 | --- | --- |
