@@ -1,6 +1,7 @@
 node_modules/
 widget/bin/
 widget/obj/
+dist/
 *.log
 *.bak
 .DS_Store

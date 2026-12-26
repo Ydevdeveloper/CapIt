@@ -28,7 +28,9 @@ public partial class App : Application
         base.OnStartup(e);
 
         bool createdNew;
-        _singleInstanceMutex = new Mutex(true, "Local\\CapItWidgetSingleInstance_v1", out createdNew);
+        // One meter per daemon: a test on another port must not signal or block the real one.
+        var name = "Local\\CapItWidgetSingleInstance_v1" + (ReadPort() == 47821 ? "" : "_" + ReadPort());
+        _singleInstanceMutex = new Mutex(true, name, out createdNew);
 
         string? initialHarness = null;
         string? initialMode = null;

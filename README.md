@@ -12,6 +12,29 @@ With this prompt, CapIt asks the agent to wrap up when **45 seconds** or **7,500
 
 ## Quick start
 
+You need 64-bit **Windows 10 or 11** and at least one supported coding tool. Everything else is included.
+
+1. [**Download CapIt**](https://github.com/Ydevdeveloper/CapIt/releases/latest/download/CapIt-windows-x64.zip).
+2. Right-click the file, choose **Extract All** and open the **CapIt** folder.
+3. Double-click **Install CapIt**. It connects the coding tools it finds and opens the meter.
+4. **Restart your coding tools.** In Codex, also [trust the CapIt hooks](#trust-the-hooks-in-codex).
+
+Then try: *“Fix this bug. You have 5 minutes and 50k tokens.”*
+
+Windows may warn that the publisher is unknown because CapIt is not code signed. You can compare the file with the `.sha256` checksum on the release page, read the source or [build it yourself](#install-from-source).
+
+To update, download the new version and run **Install CapIt** again. To remove CapIt, open **Settings → Apps → Installed apps** in Windows. Open the meter from the Start menu at any time.
+
+### Trust the hooks in Codex
+
+Codex ignores new hooks until you approve them.
+
+1. Open `/hooks` in the Codex CLI or **Settings → Hooks** in the desktop app.
+2. Check that the commands for `UserPromptSubmit`, `PreToolUse`, and `Stop` point to `src/hooks/capit-hook.mjs` in your CapIt folder, normally `%LOCALAPPDATA%\Programs\CapIt`. Trust those entries if they match.
+3. Start a new conversation. [Codex skips hooks awaiting review](https://developers.openai.com/codex/hooks/), so repeat this check if Codex flags a change after an update.
+
+### Install from source
+
 Use **Windows**, **Git**, and **Node.js 24**. Building the optional desktop meter also requires the **.NET 10 SDK**. CapIt uses Node’s built-in SQLite support and has no external npm dependencies.
 
 In PowerShell, choose a permanent location for the checkout. The installer saves absolute paths in your coding tools’ configuration.
@@ -24,13 +47,9 @@ npm run install-harnesses
 npm start
 ```
 
-**Restart your coding tools.** If you use Codex, review and trust the CapIt hooks before testing.
+Restart your coding tools and [trust the hooks in Codex](#trust-the-hooks-in-codex).
 
-1. Open `/hooks` in the Codex CLI or **Settings → Hooks** in the desktop app.
-2. Check that the commands for `UserPromptSubmit`, `PreToolUse`, and `Stop` point to `src/hooks/capit-hook.mjs` in this checkout. Trust those entries if the commands match what you installed.
-3. Start a new conversation. [Codex skips hooks awaiting review](https://developers.openai.com/codex/hooks/), so repeat this check if Codex flags a change after an update.
-
-Try the prompt above and run `npm run status` from the checkout to check usage in the terminal.
+Run `npm run status` from the checkout to check usage in the terminal.
 
 <details>
 <summary>Run without the desktop meter</summary>
@@ -137,7 +156,7 @@ The daemon listens only on the loopback interface. Its local API has no login. O
 
 **Before sharing a bug report**, remove account names, email addresses, file paths, session details and credentials. Keep tool settings, backups and the contents of `~/.capit/` private.
 
-To remove local data, run `npm run uninstall-harnesses`, close the meter and [stop the daemon](#update-and-restart). Delete `~/.capit/` if you no longer need your settings or budgets. Review any `.capit.bak` files separately before deleting them. Your coding tools keep their own histories.
+To remove local data, uninstall CapIt from Windows Settings. For a source checkout, run `npm run uninstall-harnesses`, close the meter and [stop the daemon](#update-and-restart). Then delete `~/.capit/` if you no longer need your settings or budgets. Review any `.capit.bak` files separately before deleting them. Your coding tools keep their own histories.
 
 ## Desktop meter
 
@@ -155,7 +174,7 @@ Reasoning and output counts use the host's reported breakdown. **n/a** means a c
 
 ## Terminal commands
 
-Run these from the checkout directory.
+Run these from the checkout directory. With the download, open a terminal in `%LOCALAPPDATA%\Programs\CapIt` and use `.\capit.cmd` in place of `node bin/capit.mjs`, for example `.\capit.cmd status`.
 
 | Command | Effect |
 | --- | --- |
@@ -168,6 +187,8 @@ Run these from the checkout directory.
 | `node bin/capit.mjs stop` | Clear all budgets across all tools |
 | `npm test` | Run the regression suite, including isolated daemon and simulated interrupt tests |
 | `npm run test-widget` | Test the Release meter on Windows after building it. Close any running CapIt meter first. |
+| `npm run package` | Build the Windows download in `dist/`. Needs Node.js 24 and the .NET 10 SDK. |
+| `npm run test-package` | Install, update and uninstall that download in a temporary profile |
 | `npm run uninstall-harnesses` | Remove CapIt integrations from detected tools |
 
 The harness names are `antigravity`, `claude`, `codex`, and `opencode`. Manual budgets default to Antigravity. With no active session, the budget waits for the first session of that tool to check in. The clock starts immediately. Add `--session <id>` to target a specific session.
@@ -229,6 +250,8 @@ The widget displays **Offline** and dims the last readings until the connection 
 Strict mode applies even when the daemon cannot confirm whether a budget exists. Restart the daemon and verify the budget before resuming work. If the original start request failed, set the budget again.
 
 ## Update and restart
+
+For the download, run **Install CapIt** from the new version. The steps below are for a source checkout.
 
 From the existing checkout, finish active tasks and run the following commands. If you changed the installed OpenCode plugin yourself, save a copy before reinstalling.
 

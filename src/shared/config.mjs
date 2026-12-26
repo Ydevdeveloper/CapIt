@@ -59,6 +59,7 @@ export function getDaemonUrl(cfg = loadConfig()) {
 
 export function getWidgetExePath() {
   const candidates = [
+    path.join(REPO_ROOT, "meter", "CapItWidget.exe"), // The ready-made package.
     path.join(REPO_ROOT, "widget", "bin", "Release", "net10.0-windows", "CapItWidget.exe"),
     path.join(REPO_ROOT, "widget", "bin", "Release", "net9.0-windows", "CapItWidget.exe"),
     path.join(REPO_ROOT, "widget", "bin", "Release", "net8.0-windows", "CapItWidget.exe"),
