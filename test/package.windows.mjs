@@ -5,10 +5,18 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test as run } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 const zip = path.resolve(import.meta.dirname, "../dist/CapIt-windows-x64.zip");
+// Name the failure on the public run page, where logs need a sign-in.
+const test = (name, options, fn) => run(name, options, async t => {
+  try { await fn(t); } catch (error) {
+    if (process.env.GITHUB_ACTIONS) console.log("::error::" + String(error.stack).slice(0, 3000).replaceAll("%", "%25").replace(/\r?\n/g, "%0A"));
+    throw error;
+  }
+});
+
 const system = path.join(process.env.SystemRoot ?? "", "System32");
 
 // Installs the real download for an invented user with a space, an ampersand
@@ -35,7 +43,7 @@ test("the download installs, updates and uninstalls cleanly", {
     USERPROFILE: home, LOCALAPPDATA: local, APPDATA: roaming,
     CAPIT_PORT: port, CAPIT_NO_PAUSE: "1", CAPIT_UNINSTALL_KEY: uninstallKey,
   };
-  const dest = path.join(local, "Programs", "CapIt");
+  const dest = path.join(fs.realpathSync.native(local), "Programs", "CapIt");
   const health = async () => {
     try { return await (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) })).json(); }
     catch { return null; }
@@ -47,7 +55,7 @@ test("the download installs, updates and uninstalls cleanly", {
   const batch = (file) => {
     const r = spawnSync(process.env.ComSpec, ["/d", "/s", "/c", `""${file}""`],
       { env, cwd: dir, encoding: "utf8", timeout: 60000, windowsVerbatimArguments: true });
-    return { status: r.status, text: r.stdout + r.stderr };
+    return { status: r.status, text: r.stdout + r.stderr + (r.error ? "\n" + r.error.message : "") };
   };
   const read = (file) => fs.readFileSync(path.join(home, file), "utf8");
   let host;

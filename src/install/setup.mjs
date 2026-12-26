@@ -9,7 +9,12 @@ import { daemonFetch } from "../shared/daemon-client.mjs";
 import { uninstallAllHarnesses } from "./installer.mjs";
 
 const NAMES = { antigravity: "Antigravity", claude: "Claude Code", codex: "Codex", opencode: "OpenCode" };
-const DEST = path.join(process.env.LOCALAPPDATA ?? "", "Programs", "CapIt");
+// Resolve short names such as RUNNER~1, which would not match the full paths
+// Windows reports for running programs.
+function fullPath(dir) {
+  try { return fs.realpathSync.native(dir); } catch { return dir; }
+}
+const DEST = path.join(fullPath(process.env.LOCALAPPDATA ?? ""), "Programs", "CapIt");
 const MARKER = path.join(DEST, ".capit-install");
 const SHORTCUT = path.join(process.env.APPDATA ?? "", "Microsoft", "Windows", "Start Menu", "Programs", "CapIt.lnk");
 const APPS_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" +
@@ -105,7 +110,7 @@ async function install() {
   }
   console.log("Installing CapIt...\n");
   await stopDaemon();
-  if (path.relative(REPO_ROOT, DEST)) {
+  if (path.relative(fullPath(REPO_ROOT), DEST)) {
     stopInstalled("CapItWidget.exe");
     copyPackage();
   }
@@ -132,7 +137,7 @@ async function install() {
 }
 
 async function uninstall() {
-  if (path.relative(REPO_ROOT, DEST) || !fs.existsSync(MARKER)) {
+  if (path.relative(fullPath(REPO_ROOT), DEST) || !fs.existsSync(MARKER)) {
     throw new Error("Remove CapIt from Settings > Apps, or run uninstall.cmd in " + DEST);
   }
   const removed = uninstallAllHarnesses();

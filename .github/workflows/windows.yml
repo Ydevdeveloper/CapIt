@@ -34,3 +34,7 @@ jobs:
         run: npm run build-widget
       - name: Launch the meter and verify the live connection
         run: npm run test-widget
+      - name: Build the download
+        run: npm run package
+      - name: Install, update and uninstall the download
+        run: npm run test-package
