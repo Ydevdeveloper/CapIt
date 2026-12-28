@@ -8,6 +8,7 @@ import {
   loadConfig,
 } from "../shared/config.mjs";
 import { formatDurationHuman, formatPercent, formatTokensCompact } from "../shared/format.mjs";
+import { isOff } from "../shared/power.mjs";
 import { BudgetManager } from "./budget.mjs";
 import { scanAllHarnesses, scanSession } from "./trackers/index.mjs";
 import { isAntigravityConversationRunning } from "./trackers/antigravity.mjs";
@@ -521,6 +522,13 @@ export function startDaemon() {
   // Live refresh loop: 1000ms cadence
   const pollTimer = setInterval(() => {
     try {
+      if (isOff()) {
+        clearInterval(pollTimer);
+        budgets.clearAllCaps();
+        broadcastEvent("off", {});
+        setTimeout(cleanup, 100);
+        return;
+      }
       // Keep idle widgets able to distinguish an idle connection from a hung daemon.
       if (sseClients.size) broadcastEvent("heartbeat", {});
       else if (!lastScan?.ordered.some((h) => h.pending)) {

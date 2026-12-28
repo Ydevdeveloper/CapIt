@@ -22,7 +22,7 @@ const system = path.join(process.env.SystemRoot ?? "", "System32");
 // Installs the real download for an invented user with a space, an ampersand
 // and an accent in the path, and without Node.js or .NET available.
 test("the download installs, updates and uninstalls cleanly", {
-  skip: process.platform !== "win32" && "The package needs Windows", timeout: 170000,
+  skip: process.platform !== "win32" && "The package needs Windows", timeout: 300000,
 }, async t => {
   assert.ok(fs.existsSync(zip), "Build the download with npm run package first");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "capit-package-"));
@@ -115,6 +115,16 @@ test("the download installs, updates and uninstalls cleanly", {
   await until(async () => { const h = await health(); return h?.clients === 1 && h.pid !== before; }, "The update did not restart CapIt");
   assert.equal((await caps()).maxTokens, 50000);
   assert.equal(JSON.parse(read(".claude/settings.json")).hooks.Stop.length, 2);
+
+  // Off survives an update.
+  const installed = (...args) => spawnSync(path.join(dest, "node.exe"), [path.join(dest, "bin", "capit.mjs"), ...args], { env, encoding: "utf8" });
+  assert.equal(installed("off").status, 0);
+  await until(async () => !(await health()), "CapIt kept running after it was turned off");
+  const third = batch(installer);
+  assert.match(third.text, /turned off/, third.text);
+  assert.equal(await health(), null);
+  assert.equal(installed("on").status, 0);
+  await until(async () => (await health())?.clients === 1, "The meter did not come back");
 
   const removed = batch(path.join(dest, "uninstall.cmd"));
   assert.match(removed.text, /CapIt is removed/, removed.text);

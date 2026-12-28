@@ -10,7 +10,7 @@ import { withDaemon } from "./fixture.mjs";
 test("the Release meter opens a live connection and responds to hide/show", {
   skip: process.platform !== "win32" && "The desktop meter needs Windows",
   timeout: 45000,
-}, t => withDaemon(t, async ({ base, env, post, state }) => {
+}, t => withDaemon(t, async ({ base, env, post, state, run }) => {
   const exe = path.resolve(import.meta.dirname, "../widget/bin/Release/net10.0-windows/CapItWidget.exe");
   assert.ok(existsSync(exe), "Build the Release meter with npm run build-widget first");
   const health = async () => (await fetch(base + "health", { signal: AbortSignal.timeout(3000) })).json();
@@ -35,6 +35,8 @@ test("the Release meter opens a live connection and responds to hide/show", {
     assert.equal((await state()).widgetVisible, true);
     assert.equal((await health()).clients, 1);
     assert.equal(meter.exitCode, null);
+    assert.equal(run(["bin/capit.mjs", "off"]).status, 0);
+    await Promise.race([closed, delay(8000).then(() => assert.fail("The meter stayed open after CapIt was turned off"))]);
   } finally {
     if (meter.exitCode === null && !meter.signalCode) meter.kill();
     await closed;

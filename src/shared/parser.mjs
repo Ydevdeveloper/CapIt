@@ -251,6 +251,8 @@ export function parseUserInput(rawText, config = {}) {
     if (sub === "unlimited" || sub === "stop" || sub === "clear" || sub === "reset" || sub === "cancel") {
       return { command: "stop", maxTokens: null, maxTimeMs: null, hasCap: false, promptKey };
     }
+    if (sub === "off" || sub === "disable") return { command: "off", hasCap: false, promptKey };
+    if (sub === "on" || sub === "enable") return { command: "on", hasCap: false, promptKey };
     if (sub === "status") {
       return { command: "status", maxTokens: null, maxTimeMs: null, hasCap: false, promptKey };
     }
@@ -280,6 +282,8 @@ export function parseUserInput(rawText, config = {}) {
 
   const inline = /(?:^|\s)\/capit(?:\s|$)/i.exec(text);
   if (inline && !describesLimit(text, inline.index, inline[0])) {
+    const power = /^\s*\/capit\s+(off|on)[.!]?$/i.exec(text.slice(inline.index));
+    if (power) return { command: power[1].toLowerCase(), hasCap: false, promptKey };
     const caps = findCaps(text);
     return {
       command: caps.hasCap ? "start" : "show",
@@ -377,7 +381,7 @@ const ADVERB = "(?:\\s+(?:out|up|down|in|off|away|back|again|quickly|smoothly|fu
 const CAUSES_BEHAVIOR = new RegExp(`^(?:make|makes|ensure|have|let|get|help|keep|force)\\b.*\\b${BEHAVIOR}${ADVERB}$`, "i");
 const NESTED_BEHAVIOR = new RegExp(
   `\\b(?:that|which|should|must|to|can|will|it|so)\\s+(?:\\w+\\s+){0,2}${BEHAVIOR}\\b(?:\\s+\\w+){0,3}$`, "i");
-const STATEMENT = /^(?:users?|customers?|people|visitors?|the|an?|they|he|she|it|its|our|my|your|sessions?|tokens?|links?|pages?|apps?|when|if|after|because|everything|everyone)\b/i;
+const STATEMENT = /^(?:i|i['’](?:ll|m|ve)|we|we['’](?:ll|re|ve)|users?|customers?|people|visitors?|the|an?|they|he|she|it|its|our|my|your|sessions?|tokens?|links?|pages?|apps?|when|if|after|because|everything|everyone)\b/i;
 
 // "in 5 minutes" can be a deadline for the agent or a fact about the software.
 // Only the former is a budget. A missed one can still be set with /capit.
@@ -386,7 +390,7 @@ function describesBehavior(text, index, cue) {
   const clause = sentence.split(/,(?!\d)|\b(?:and|but|then)\s+/i).at(-1).trim().replace(FILLER, "");
   if (!clause) return false;
   if (/^for\b/i.test(cue)) return !TIMED_WORK.test(clause);
-  if (/\b(?:done|finished|complete|completed|ready|due|need|want)\b/i.test(clause)) return false;
+  if (/\b(?:done|finished|complete|completed|ready|due|need|want|like)\b/i.test(clause)) return false;
   if (/\b(?:where|when|whenever|because)\s/i.test(clause)) return true;
   if (CAUSES_BEHAVIOR.test(clause) || NESTED_BEHAVIOR.test(clause)) return true;
   return STATEMENT.test(clause) && STATEMENT.test(sentence);
@@ -468,6 +472,8 @@ function findCaps(text) {
           /\b(?:prompts?|context(?: window)?|responses?|repl(?:y|ies)|messages?|documents?|files?|chunks?|payloads?|inputs?|outputs?|history|summar(?:y|ies)|readme|descriptions?)(?: size| length)?$/i
             .test(text.slice(Math.max(0, m.index - 40), m.index).trim())) continue;
       if (index >= 3) {
+        // Only digits take a one-letter scale: "limit to a T-shirt" is not a trillion.
+        if (!/\d/.test(m[1]) && /\s[kmbt]$/i.test(m[1])) continue;
         if (/(?:\d|\s)m$/.test(m[1])) continue;
         if (/\btime\s*$/i.test(text.slice(Math.max(0, m.index - 16), m.index))) continue;
       }
@@ -505,6 +511,10 @@ function findCaps(text) {
   timeSearch: for (const [index, re] of timeRegexes.entries()) {
     for (const m of text.matchAll(new RegExp(re.source, "gi"))) {
       if (describesLimit(text, m.index, m[0])) continue;
+      // Number words need a whole unit: "go in as drawn" is not "in a s".
+      if (/[a-z]$/i.test(m[1]) && (m[2].length === 1 || !/\s/.test(m[0].slice(m[0].lastIndexOf(m[1]) + m[1].length)[0]))) continue;
+      // "Think about it for a second" is not a deadline.
+      if (/^(?:in|for)\s+an?\s+(?:sec|min)/i.test(m[0])) continue;
       if (index === 3 && describesBehavior(text, m.index, m[0])) continue;
       const before = text.slice(Math.max(0, m.index - 64), m.index);
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 100);

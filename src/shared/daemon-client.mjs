@@ -1,6 +1,7 @@
+import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { REPO_ROOT, getDaemonUrl, loadConfig } from "./config.mjs";
+import { OFF_FILE, REPO_ROOT, getDaemonUrl, loadConfig } from "./config.mjs";
 
 export async function daemonFetch(endpoint, { method = "GET", body = null, timeoutMs = 1500 } = {}) {
   const cfg = loadConfig();
@@ -35,6 +36,7 @@ export async function autoStartDaemon(waitMs) {
 }
 
 export async function ensureDaemonRunning(waitMs = 3000) {
+  if (fs.existsSync(OFF_FILE)) return false;
   const health = await daemonFetch("/api/health", { timeoutMs: 2500 });
   if (health.ok) return true;
 

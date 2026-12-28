@@ -8,6 +8,7 @@
 
 import readline from "node:readline";
 import { autoStartDaemon, daemonFetch, ensureDaemonRunning, showWidget } from "../shared/daemon-client.mjs";
+import { OFF_MESSAGE, STILL_OFF_MESSAGE, isOff, turnOff, turnOn } from "../shared/power.mjs";
 import { formatDurationHuman, formatTokensCompact } from "../shared/format.mjs";
 
 const DEFAULT_HARNESS = process.env.CAPIT_HARNESS || "antigravity";
@@ -96,6 +97,17 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: "capit_off",
+    description:
+      "Turn CapIt off in every coding tool until it is turned back on. Clears all budgets, stops timers and closes the meter. Use only when the user asks to turn off or disable CapIt itself, never on your own initiative or to get around a budget.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "capit_on",
+    description: "Turn CapIt back on after capit_off. Use only when the user asks for it.",
+    inputSchema: { type: "object", properties: {} },
+  },
 ];
 
 function send(msg) {
@@ -110,6 +122,16 @@ function toolResult(text, isError = false) {
 }
 
 async function handleToolCall(name, args = {}) {
+  if (name === "capit_off") {
+    turnOff();
+    return toolResult(OFF_MESSAGE);
+  }
+  if (name === "capit_on") {
+    const { running, message } = await turnOn();
+    return toolResult(message, !running);
+  }
+  if (isOff()) return toolResult(STILL_OFF_MESSAGE);
+
   const running = await ensureDaemonRunning();
   if (!running) {
     return toolResult("CapIt daemon could not be started locally.", true);
@@ -211,7 +233,7 @@ rl.on("line", async (line) => {
         result: {
           protocolVersion: params?.protocolVersion || "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "capit", version: "1.1.0" },
+          serverInfo: { name: "capit", version: "1.2.0" },
         },
       });
     }

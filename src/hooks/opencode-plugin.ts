@@ -20,6 +20,10 @@ const LOG_FILE = path.join(os.homedir(), ".capit", "opencode-plugin.log");
 
 import { parseUserInput, budgetFields } from "../shared/parser.mjs";
 
+// The same marker as src/shared/power.mjs. It outlives restarts.
+const OFF_FILE = path.join(os.homedir(), ".capit", "off");
+const isOff = () => fs.existsSync(OFF_FILE);
+
 // Diagnostics use fixed messages only. Never write session context or host errors.
 function logLine(msg: string) {
   if (process.env.CAPIT_DEBUG !== "1") return;
@@ -31,6 +35,7 @@ function logLine(msg: string) {
 }
 
 async function postCapit(endpoint: string, body: Record<string, unknown>) {
+  if (isOff()) return null;
   try {
     const res = await fetch(`${CAPIT_URL}${endpoint}`, {
       method: "POST",
@@ -125,7 +130,7 @@ export default define({
 
     const offline = new Set<string>();
     const reportOutage = async (sessionID: string) => {
-      if (!sessionID) return;
+      if (!sessionID || isOff()) return;
       if (!offline.has(sessionID)) {
         offline.add(sessionID);
         await injectSynthetic(sessionID, "[CapIt offline] Cannot enforce limits. Restart the daemon.");
@@ -139,6 +144,7 @@ export default define({
       let capId = "";
       let polling = false;
       const tick = async () => {
+        if (isOff()) return stopWatcher(sessionID);
         const check = await postCapit("/api/cap/check", {
           harness: "opencode",
           sessionId: sessionID,
@@ -233,6 +239,21 @@ export default define({
         if (!text) return;
 
         const parsed = parseCapFromText(text);
+        if (parsed.command === "off") {
+          fs.mkdirSync(path.dirname(OFF_FILE), { recursive: true });
+          fs.writeFileSync(OFF_FILE, "CapIt is off. Run /capit on, or delete this file, to turn it back on.\n");
+          return injectSynthetic(sessionID, "[CapIt] CapIt is off in every coding tool until /capit on. Tell the user.");
+        }
+        // The MCP tool can start the daemon. This plugin runs inside OpenCode and cannot.
+        if (parsed.command === "on") {
+          return injectSynthetic(sessionID, "[CapIt] The user turned CapIt back on. Call the `capit_on` tool now and report the result.");
+        }
+        if (isOff()) {
+          if (/^\s*\/capit\b/i.test(text)) {
+            await injectSynthetic(sessionID, "[CapIt] CapIt is turned off, so nothing was changed. Tell the user that /capit on turns it back on.");
+          }
+          return;
+        }
         if (parsed.error) return injectSynthetic(sessionID, parsed.error);
         if (parsed.command === "show") {
           logLine("Summoning widget via /capit");

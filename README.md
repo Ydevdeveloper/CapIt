@@ -95,6 +95,8 @@ CapIt tracks usage silently until any budget reaches **95%** by default. It then
 
 **A budget lasts for one turn.** When the agent’s turn ends, CapIt clears the budget, including a manual one set with `capit cap`. Set it again for the next task. Antigravity keeps it while a background task is still running, and a `run` budget lasts until its process exits. An interrupted Claude Code or Codex turn may not report that it ended, so the budget can remain. If it had run out, your next prompt clears it, unless it was a manual budget.
 
+**Turn CapIt off.** `/capit off` clears every budget, stops the daemon and closes the meter in all coding tools. It stays off after a restart or an update until you use `/capit on` or open CapIt from the Start menu. You can also ask the assistant to turn CapIt off. It is told to do this only at your request, and CapIt refuses the off tool once a budget has run out. `/capit off` always works.
+
 This is a cooperative control. A program with local shell access can still act as your OS user.
 
 | Coding tool | What happens at the limit |
@@ -165,6 +167,8 @@ To remove local data, uninstall CapIt from Windows Settings. For a source checko
 | `/capit` | Show the meter |
 | `/capit hide` | Hide the meter and keep tracking |
 | `/capit stop` | Clear the current conversation’s budget |
+| `/capit off` | Turn CapIt off in every tool until you turn it back on |
+| `/capit on` | Turn CapIt back on |
 
 Choose **Current** for the live session or **Total** for all recorded sessions. Click the tool’s name to switch to another coding tool. The meter shows one session per tool, even when several budgets are active. A bar is blue in normal use, amber from 80% of its limit and red once the limit is reached. The number turns amber at the warning threshold, when the agent is asked to wrap up. Closing the meter keeps tracking active.
 
@@ -185,6 +189,8 @@ Run these from the checkout directory. With the download, open a terminal in `%L
 | `node bin/capit.mjs hide` | Hide the meter and keep tracking |
 | `node bin/capit.mjs stop --harness codex` | Clear all Codex budgets |
 | `node bin/capit.mjs stop` | Clear all budgets across all tools |
+| `node bin/capit.mjs off` | Turn CapIt off in every tool until you turn it back on |
+| `node bin/capit.mjs on` | Turn CapIt back on and show the meter |
 | `npm test` | Run the regression suite, including isolated daemon and simulated interrupt tests |
 | `npm run test-widget` | Test the Release meter on Windows after building it. Close any running CapIt meter first. |
 | `npm run package` | Build the Windows download in `dist/`. Needs Node.js 24 and the .NET 10 SDK. |
@@ -239,7 +245,7 @@ Tokens used by Claude Code subagents count toward the conversation that started 
 
 ### Work with multiple sessions
 
-The daemon keeps separate baselines, timers, and warning flags for each tool and session. MCP clients can call `capit_start`, `capit_check`, `capit_stop`, and `capit_show`. When several sessions are active, pass `session_id` to the first three tools. A client dedicated to one conversation can set `CAPIT_SESSION_ID`. CapIt asks for the ID if several sessions are active or if it cannot find a session for `capit_start`. For separate category limits, use `max_reasoning_tokens` and `max_output_tokens`. The MCP stop tool can clear MCP-created budgets only.
+The daemon keeps separate baselines, timers, and warning flags for each tool and session. MCP clients can call `capit_start`, `capit_check`, `capit_stop`, `capit_show`, `capit_off`, and `capit_on`. When several sessions are active, pass `session_id` to the first three tools. A client dedicated to one conversation can set `CAPIT_SESSION_ID`. CapIt asks for the ID if several sessions are active or if it cannot find a session for `capit_start`. For separate category limits, use `max_reasoning_tokens` and `max_output_tokens`. The MCP stop tool can clear MCP-created budgets only.
 
 ### If the daemon disconnects
 

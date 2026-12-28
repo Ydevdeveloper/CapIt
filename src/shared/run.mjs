@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { daemonFetch, ensureDaemonRunning } from "./daemon-client.mjs";
 import { budgetFields } from "./parser.mjs";
+import { STILL_OFF_MESSAGE, isOff } from "./power.mjs";
 
 // Only manage a child started here. Never discover or target an existing editor by name.
 function interrupt(child) {
@@ -21,6 +22,7 @@ export async function runLimited(harness, sessionId, limits, command) {
   if (!command.length || !Object.keys(budgetFields(limits)).length) {
     throw Error('Usage: capit run --harness codex --budget "30s" -- executable [args]');
   }
+  if (isOff()) throw Error(STILL_OFF_MESSAGE);
   if (!await ensureDaemonRunning()) throw Error("Daemon unavailable. Nothing started.");
   const sid = sessionId || "run-" + randomUUID();
   const post = (name, data) => daemonFetch("/api/cap/" + name, {
@@ -49,8 +51,9 @@ export async function runLimited(harness, sessionId, limits, command) {
     try {
       const res = await post("check", { watchId, consumeNotices: false });
       if (finished || stopping) return;
-      if (!res.ok || !res.data?.ok) return stop("Lost budget monitoring");
-      if (!res.data.hasCap) {
+      const off = isOff();
+      if (!off && (!res.ok || !res.data?.ok)) return stop("Lost budget monitoring");
+      if (off || !res.data.hasCap) {
         clearInterval(timer);
         clearTimeout(deadline);
         console.error("[CapIt] Budget cleared");

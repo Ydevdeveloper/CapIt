@@ -85,7 +85,7 @@ function copyPackage() {
 function addToWindows() {
   fs.mkdirSync(path.dirname(SHORTCUT), { recursive: true });
   powershell(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:CAPIT_LINK)
-    $s.TargetPath = "$env:CAPIT_DIR\\node.exe"; $s.Arguments = '"' + "$env:CAPIT_DIR\\bin\\capit.mjs" + '" start'
+    $s.TargetPath = "$env:CAPIT_DIR\\node.exe"; $s.Arguments = '"' + "$env:CAPIT_DIR\\bin\\capit.mjs" + '" on'
     $s.WorkingDirectory = $env:CAPIT_DIR; $s.IconLocation = "$env:CAPIT_DIR\\meter\\CapItWidget.exe"
     $s.WindowStyle = 7; $s.Description = 'Show the CapIt meter'; $s.Save()`,
   { CAPIT_LINK: SHORTCUT, CAPIT_DIR: DEST });

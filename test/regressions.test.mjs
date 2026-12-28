@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { fixture, withDaemon } from "./fixture.mjs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -548,3 +549,140 @@ test("absent reasoning telemetry is visible instead of a false zero", t =>
     hook("codex", "user_prompt", "s", { prompt: "/capit reasoning 500" });
     assert.match((await state()).harnesses.codex.current.categorySummary, /n\/a/);
   }));
+
+test("ordinary words are not read as short durations or huge token limits", () => {
+  for (const prompt of [
+    "Build both\nBoth go in as drawn, with fewer but stronger posts. I test and update your game",
+    "Use this for as long as you like", "Put it in a D shape", "Build the game in 3D", "Convert it in 2d",
+    "Think about this for a second", "I'll be back in 10 minutes", "We launch in 5 minutes, check the page",
+    "Limit to a T-shirt design", "Cap a B-tree node",
+  ]) assert.equal(parseUserInput(prompt).hasCap, false, prompt);
+  for (const [prompt, ms] of [["Finish in ten minutes", 600000], ["You have an hour", 3600000], ["Fix it in 5m", 300000],
+    ["You have 3 days", 259200000], ["I need this in 5 minutes", 300000], ["Finish within a minute", 60000],
+    ["max 30s", 30000], ["Do it in half an hour", 1800000]]) {
+    assert.equal(parseUserInput(prompt).maxTimeMs, ms, prompt);
+  }
+  assert.equal(parseUserInput("Use half a million tokens").maxTokens, 500000);
+});
+
+test("off and on commands are recognized, but not in examples", () => {
+  for (const text of ["/capit off", "/CapIt disable", "This is wrong. /capit off"]) assert.equal(parseUserInput(text).command, "off", text);
+  for (const text of ["/capit on", "/capit enable"]) assert.equal(parseUserInput(text).command, "on", text);
+  for (const text of ["Document /capit off", "Add `/capit off` to the page", "turn the lights off"]) {
+    assert.notEqual(parseUserInput(text).command, "off", text);
+  }
+});
+
+const gone = async base => {
+  for (let i = 0; i < 50; i++) {
+    try { await fetch(base + "health"); } catch { return true; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return false;
+};
+
+// A fetch can reuse a connection to the daemon that just exited, so try again.
+const daemonPid = async base => {
+  for (let i = 0; ; i++) {
+    try { return (await (await fetch(base + "health")).json()).pid; } catch (error) { if (i > 20) throw error; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+};
+
+const end = async pid => {
+  try { process.kill(pid); } catch { return; }
+  for (let i = 0; i < 50; i++) {
+    try { process.kill(pid, 0); } catch { break; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  // Windows holds on to its folder a moment longer.
+  await new Promise(r => setTimeout(r, 400));
+};
+
+test("/capit off frees a blocked session, stops the daemon and lasts until /capit on", t =>
+  withDaemon(t, async ({ home, hook, run, base }) => {
+    const off = path.join(home, ".capit", "off");
+    const tool = { tool_name: "Bash" };
+    hook("codex", "user_prompt", "s", { prompt: "/capit 1s" });
+    await new Promise(r => setTimeout(r, 1100));
+    assert.equal(hook("codex", "pre_tool", "s", tool).decision, "block");
+    assert.equal(hook("codex", "pre_tool", "s", { tool_name: "capit_off" }).decision, "block", "The AI cannot switch off a spent budget");
+
+    assert.match(hook("claude", "user_prompt", "c", { prompt: "/capit off" }).hookSpecificOutput.additionalContext, /CapIt is off/);
+    assert.ok(fs.existsSync(off));
+    assert.deepEqual(hook("codex", "pre_tool", "s", tool), {});
+    assert.ok(await gone(base), "The daemon kept running");
+
+    // Off beats strict mode, budgets in prompts and anything that starts the daemon.
+    assert.deepEqual(hook("claude", "pre_tool", "c", tool), {});
+    assert.deepEqual(hook("claude", "user_prompt", "c", { prompt: "You have 5 minutes" }), {});
+    assert.equal(hook("antigravity", "pre_tool", "a").decision, "allow");
+    assert.deepEqual(hook("antigravity", "pre_invocation", "a", { invocationNum: 0, prompt: "Use 100 tokens" }), {});
+    assert.match(hook("claude", "user_prompt", "c", { prompt: "/capit 5m" }).hookSpecificOutput.additionalContext, /turned off/);
+    assert.match(run(["bin/capit.mjs", "start"]).stderr, /turned off/);
+    assert.ok(await gone(base));
+
+    const on = hook("antigravity", "pre_invocation", "a", { invocationNum: 0, prompt: "/capit on" });
+    assert.equal(on.terminationBehavior, "terminate");
+    assert.ok(!fs.existsSync(off));
+    const pid = await daemonPid(base);
+    try {
+      assert.deepEqual(hook("codex", "pre_tool", "s", tool), {}, "An old budget came back");
+      hook("codex", "user_prompt", "n", { prompt: "/capit 5m" });
+      assert.equal((await (await fetch(base + "state")).json()).harnesses.codex.current.maxTimeMs, 300000);
+    } finally { await end(pid); }
+  }, { strictMode: true }));
+
+test("the AI and the command line can switch CapIt off and on", t =>
+  withDaemon(t, async ({ home, mcp, run, base }) => {
+    const off = path.join(home, ".capit", "off");
+    assert.match(mcp("capit_off").content[0].text, /CapIt is off/);
+    assert.ok(await gone(base));
+    const start = mcp("capit_start", { max_minutes: 5, session_id: "s" });
+    assert.match(start.content[0].text, /turned off/);
+    assert.ok(fs.existsSync(off));
+    assert.equal(mcp("capit_on").isError, false);
+    const pid = await daemonPid(base);
+    try {
+      assert.equal(run(["bin/capit.mjs", "off"]).status, 0);
+      assert.ok(await gone(base));
+    } finally { await end(pid); }
+  }));
+
+test("a budget left behind by a stopped daemon does not return with /capit on", t =>
+  withDaemon(t, async ({ post, hook, base }) => {
+    await post("cap/start", { harness: "codex", sessionId: "s", source: "hook", maxTimeMs: 1 });
+    const pid = await daemonPid(base);
+    await end(pid);
+    assert.ok(await gone(base));
+    hook("codex", "user_prompt", "s", { prompt: "/capit off" });
+    hook("codex", "user_prompt", "s", { prompt: "/capit on" });
+    const next = await daemonPid(base);
+    try { assert.deepEqual(hook("codex", "pre_tool", "s", { tool_name: "Bash" }), {}); } finally { await end(next); }
+  }));
+
+test("the OpenCode plugin switches CapIt off without reporting an outage", async t => {
+  const f = fixture(t);
+  f.write("plugin-test.mjs", `
+    import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+    globalThis.fetch = async () => { throw Error("must stay silent"); };
+    const plugin = (await import("./plugin.ts")).default;
+    const said = [];
+    const events = ["/capit off", "Use 100 tokens", "/capit 5m", "/capit on"].map(text => ({ type: "session.next.prompted", properties: { sessionID: "s", prompt: { text } } }));
+    await plugin.setup({ session: { synthetic: async m => said.push(m.text), interrupt: async () => said.push("interrupted") },
+      event: { subscribe: async function* () { yield* events; } } });
+    await new Promise(r => setTimeout(r, 300));
+    console.log(JSON.stringify({ said, off: fs.existsSync(path.join(os.homedir(), ".capit", "off")) }));
+    process.exit(0);`);
+  const source = fs.readFileSync(path.join(f.dir, "src/hooks/opencode-plugin.ts"), "utf8")
+    .replace('import { define } from "@opencode-ai/plugin/v2/promise";', "const define = value => value;")
+    .replace('"../shared/parser.mjs"', JSON.stringify(new URL("../src/shared/parser.mjs", import.meta.url).href));
+  f.write("plugin.ts", source);
+  const r = f.run(["--experimental-strip-types", path.join(f.home, "plugin-test.mjs")]);
+  const { said, off } = JSON.parse(r.stdout || JSON.stringify({ error: r.stderr }));
+  assert.equal(said.length, 3, r.stderr + said);
+  assert.match(said[0], /off in every/);
+  assert.match(said[1], /turned off/);
+  assert.match(said[2], /capit_on/);
+  assert.ok(off);
+});

@@ -4,6 +4,7 @@ import { daemonFetch, ensureDaemonRunning, showWidget } from "../src/shared/daem
 import { formatDurationCompact, formatDurationHuman, formatTokensCompact, formatTokensFull } from "../src/shared/format.mjs";
 import { budgetFields, extractCaps, parseUserInput, PRESETS } from "../src/shared/parser.mjs";
 import { loadConfig } from "../src/shared/config.mjs";
+import { OFF_MESSAGE, STILL_OFF_MESSAGE, isOff, turnOff, turnOn } from "../src/shared/power.mjs";
 import { runLimited } from "../src/shared/run.mjs";
 import { installAllHarnesses, uninstallAllHarnesses } from "../src/install/installer.mjs";
 
@@ -17,6 +18,26 @@ function getFlag(name) {
 }
 
 async function main() {
+  if (cmd === "off" || cmd === "disable") {
+    turnOff();
+    console.log(OFF_MESSAGE);
+    return;
+  }
+
+  // Also the Start menu shortcut, so opening CapIt by hand always works.
+  if (cmd === "on" || cmd === "enable") {
+    const { running, message } = await turnOn();
+    const widget = running ? await showWidget(null) : null;
+    console.log(message);
+    if (widget && !widget.ok) console.error("The meter did not open:", widget.message);
+    if (!running) process.exitCode = 1;
+    return;
+  }
+
+  if (isOff() && ["daemon", "start", "show", "widget", "hide", "run", "cap", "stop", "clear", "status"].includes(cmd)) {
+    throw Error(STILL_OFF_MESSAGE);
+  }
+
   if (cmd === "daemon") {
     startDaemon();
     return;
@@ -146,6 +167,7 @@ Usage:
   capit run --harness <id> --budget "30s 5k tokens" -- executable [args]
   capit cap "use 150k tokens and 15 minutes max" [--harness <id>]
   capit stop [--harness <id>]
+  capit off | on    Turn CapIt off everywhere until you turn it back on
   capit install | uninstall
   capit daemon`);
 }

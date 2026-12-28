@@ -426,6 +426,11 @@ public partial class MainWindow : Window
                 RenderCurrentSnapshot();
             });
         }
+        else if (eventName == "off")
+        {
+            // Turned off in every tool. Turning CapIt on again opens a new meter.
+            Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
+        }
         else if (eventName == "hide")
         {
             Dispatcher.BeginInvoke(() =>

@@ -1,6 +1,6 @@
 {
   "name": "capit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Set time and token budgets in prompts for Antigravity, Claude Code, Codex, and OpenCode. Track each session in a floating Windows meter.",
   "type": "module",
   "bin": {

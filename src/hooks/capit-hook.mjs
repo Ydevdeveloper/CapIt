@@ -19,7 +19,9 @@
 import { autoStartDaemon, daemonFetch, ensureDaemonRunning, showWidget } from "../shared/daemon-client.mjs";
 import { parseUserInput, budgetFields } from "../shared/parser.mjs";
 import { loadConfig } from "../shared/config.mjs";
+import { OFF_MESSAGE, STILL_OFF_MESSAGE, isOff, turnOff, turnOn } from "../shared/power.mjs";
 
+// capit_off is left out, so a spent budget cannot be escaped by switching CapIt off.
 function isManagementTool(name) {
   return /^(?:mcp__capit__|mcp__capit[.]|capit[.])?capit_(?:start|show|check|stop)$/.test(name);
 }
@@ -452,9 +454,49 @@ async function handleClaudeOrCodex(harness, event, payload) {
   }
 }
 
+// Answers a prompt with a CapIt message. A prompt that is only a command ends there.
+function notice(harness, message, commandOnly) {
+  const output = harness === "antigravity" ? {
+    injectSteps: [{ systemMessage: commandOnly
+      ? { systemMessage: "", metadata: { user_markdown: message } } : { systemMessage: message } }],
+    terminationBehavior: commandOnly ? "terminate" : "",
+  } : { hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: "[CapIt] " + message } };
+  process.stdout.write(JSON.stringify(output) + "\n");
+}
+
+// Returns true when the off switch has fully answered this event.
+async function handlePower(harness, event, payload) {
+  const isPrompt = event === "user_prompt" ||
+    (event === "pre_invocation" && Number(payload?.invocationNum ?? 0) === 0);
+  const text = isPrompt ? extractPromptText(payload ?? {}) : "";
+  const { command } = text ? parseUserInput(text) : {};
+  const commandOnly = /^\s*\/capit\b/i.test(text);
+  const switchOnly = /^\s*\/capit\s+\S+\s*$/i.test(text);
+  if (command === "off") {
+    turnOff();
+    notice(harness, OFF_MESSAGE, switchOnly);
+    return true;
+  }
+  if (command === "on") {
+    notice(harness, (await turnOn(timeLeft(2500))).message, switchOnly);
+    return true;
+  }
+  if (!isOff()) return false;
+  if (commandOnly) notice(harness, STILL_OFF_MESSAGE, true);
+  else if (harness === "antigravity") {
+    process.stdout.write(event === "pre_tool" ? '{"decision":"allow"}\n' : "{}\n");
+  }
+  return true;
+}
+
 async function main() {
   const { harness, event } = parseArgs(process.argv.slice(2));
   const payload = await readStdinJson();
+  try {
+    if (await handlePower(harness, event, payload)) return;
+  } catch {
+    // A failed switch must not skip the budget check below.
+  }
   if (!payload || typeof payload !== "object") {
     return reportOutage(harness, event, "[CapIt] The hook received no readable input, so this budget check failed.");
   }

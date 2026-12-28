@@ -9,6 +9,7 @@ export const HOME_DIR = os.homedir();
 export const CAPIT_HOME = path.join(HOME_DIR, ".capit");
 export const STATE_FILE = path.join(CAPIT_HOME, "state.json");
 export const CONFIG_FILE = path.join(CAPIT_HOME, "config.json");
+export const OFF_FILE = path.join(CAPIT_HOME, "off"); // Present while CapIt is turned off.
 export const DAEMON_PID_FILE = path.join(CAPIT_HOME, "daemon.pid");
 const envPort = Number(process.env.CAPIT_PORT);
 

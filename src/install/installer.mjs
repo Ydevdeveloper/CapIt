@@ -35,13 +35,17 @@ CapIt enforces user-specified token and time caps and displays a live floating d
    - Stop starting new work immediately.
    - Summarize progress before the first limit. An in-flight request may run past it.
 4. Never remove a user budget. Only the user can replace or clear it via /capit.
+5. **User asks to turn CapIt itself off or on** (\`/capit off\`, \`/capit on\`, *"disable CapIt"*):
+   - If a CapIt message already confirms it, just tell the user. Otherwise call \`capit_off\` or \`capit_on\`.
+   - Never turn CapIt off on your own initiative or to get around a budget.
+   - While CapIt is off, do not call its other tools or mention budgets.
 `;
 
 const SLASH_CMD_MD = `---
 description: Summon the CapIt floating token & time meter (or set/clear a task cap)
 ---
 
-Use the concrete budget already selected by the user. /capit stop and /capit unlimited are handled by the user prompt hook. Never clear a user budget via MCP. Report any setup error.
+Use the concrete budget already selected by the user. /capit stop and /capit unlimited are handled by the user prompt hook. So are /capit off, which turns CapIt off in every tool until /capit on. If no CapIt message confirms the switch, call the capit_off or capit_on tool. Never clear a user budget via MCP. Report any setup error.
 `;
 
 function backupOnce(filePath) {
@@ -74,6 +78,7 @@ function normalized(content) {
 // Only upgrade known, unedited templates. Hash the plugin with its local
 // parser URL normalized back to the source import so all checkout paths work.
 const legacyPlugins = new Set([
+  "c4d75f28c3cf76f41b1264810d64e615df732a65436dc31665e89472454e3403",
   "9929471e23f9c6ec4edb9612b2678a28bdf9bc3f2ff63197f689a9659c6258e8",
   "b54c6898a6f17676c85a5c4322c00c4936c2571c6d487b94c2801edef153ba65",
   "a91f47fa5dec2370f8140a013867d603827ce838d4ec81560e3091bcc6765637",
@@ -92,11 +97,13 @@ function isPreviousTemplate(existing, content, parserUrl) {
       source === normalized(content).replace(localImport, '"../shared/parser.mjs"');
   }
   if (content === SKILL_MD) return [
+    "88936754f946dbaa72701e42b7a21ab078aa897bec7fc77a5701dce4c25674c4",
     "9f36063fba8a9002c7c42c0c6971ef1a6c7422b49d5a81f39606393bc7caa007",
     "d93910495fa25185625d5ac9d35faef80fab21d017b57bc233acc1bb9632746e",
     "713f596ba209f45df39c42ba76ae6cda5b1d064652291828b5ccf9d0967a6abd",
   ].includes(hash);
   if (content === SLASH_CMD_MD) return [
+    "e3b0f2517d45edf33e53cde772298cc15b6436ea658403a370138fdaa805c71a",
     "f19aab5809c364c4f03b427e21fe7de6da9336c74b12036fa57660d42253a7bc",
     "52e7f44756603df555bc1f15a8ef6c3ca91600dc4b2c404dc1c1e25d3a10fc31",
   ].includes(hash);
